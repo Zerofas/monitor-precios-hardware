@@ -1,6 +1,6 @@
 import sqlite3
 from datetime import datetime
-from typing import Optional, Tuple, Any
+from typing import List, Optional, Tuple
 
 DB_NAME = "monitor_precios.db"
 
@@ -90,3 +90,28 @@ def obtener_chollo_por_categoria(spec: str, horas_ventana: int = 24) -> Optional
     resultado = cursor.fetchone()
     conexion.close()
     return resultado
+
+
+def obtener_precios_anteriores(spec: str, horas_ventana: int = 24, limite: int = 10) -> List[float]:
+    """
+    Recupera los precios registrados antes de la ventana actual, del más reciente al más antiguo.
+    Sirven como referencia para calcular la variación del precio de hoy.
+
+    Args:
+        spec: Categoría a consultar.
+        horas_ventana: Los registros de las últimas `horas_ventana` horas no se incluyen.
+        limite: Número máximo de precios a devolver.
+    """
+    conexion = sqlite3.connect(DB_NAME)
+    cursor = conexion.cursor()
+    cursor.execute("""
+        SELECT precio
+        FROM precios_hardware
+        WHERE categoria_spec = ?
+          AND datetime(fecha) < datetime('now', '-' || ? || ' hours', 'localtime')
+        ORDER BY fecha DESC
+        LIMIT ?
+    """, (spec, str(horas_ventana), limite))
+    precios = [fila[0] for fila in cursor.fetchall()]
+    conexion.close()
+    return precios

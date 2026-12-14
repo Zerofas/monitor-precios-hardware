@@ -1,114 +1,97 @@
-import sqlite3
+"""
+Redacción de las justificaciones con un LLM (Groq, Llama 3.3 70B).
+
+El modelo no decide nada: recibe la decisión y los números ya calculados en
+analisis.py y solo los explica en lenguaje natural. Si la API no está
+configurada o falla, se usa un texto generado a partir de los mismos datos.
+"""
 import json
 import os
 import time
-from typing import Optional, List, Dict, Any, Tuple
+from dataclasses import asdict
+from typing import Dict, List, Optional
+
 from dotenv import load_dotenv
 from groq import Groq
-from database import DB_NAME
+
+from analisis import Evaluacion, formatear_variacion
 
 load_dotenv()
 
-api_key = os.getenv("GROQ_API_KEY")
-if not api_key:
-    raise EnvironmentError("Error: Variable de entorno GROQ_API_KEY no configurada.")
+MODELO = "llama-3.3-70b-versatile"
 
-# Inicializamos el cliente de Groq
-client = Groq(api_key=api_key)
+PROMPT_SISTEMA = """
+Eres un asistente que explica decisiones de compra de hardware ya tomadas.
+
+Reglas:
+1. No cambies la decisión ni los números: ya están calculados.
+2. Escribe una o dos frases por categoría, en español, citando el precio actual,
+   el precio de referencia y la variación.
+3. Si no hay precio de referencia, explica que aún no hay historial suficiente.
+
+Devuelve solo un objeto JSON con esta estructura:
+{"justificaciones": [{"categoria": "nombre de la categoría", "texto": "explicación"}]}
+"""
 
 
-def obtener_historial(categoria_spec: str, limite: int = 5) -> List[Tuple[str, float, str]]:
+def _crear_cliente() -> Optional[Groq]:
+    api_key = os.getenv("GROQ_API_KEY")
+    return Groq(api_key=api_key) if api_key else None
+
+
+def justificacion_por_defecto(ev: Evaluacion) -> str:
+    """Texto de respaldo construido sin LLM a partir de la evaluación."""
+    if ev.precio_referencia is None:
+        return "Sin historial suficiente para comparar; se mantiene a la espera."
+    accion = "Se recomienda comprar" if ev.comprar else "Se mantiene a la espera"
+    return (f"{accion}: {ev.precio_hoy:.2f} EUR frente a una referencia de "
+            f"{ev.precio_referencia:.2f} EUR ({formatear_variacion(ev.variacion_pct)}).")
+
+
+def redactar_justificaciones(evaluaciones: List[Evaluacion], max_reintentos: int = 3,
+                             cliente: Optional[Groq] = None) -> Dict[str, str]:
     """
-    Recupera el historial cronológico reciente para una categoría específica desde la base de datos.
-
-    Args:
-        categoria_spec: La categoría del producto a evaluar.
-        limite: Número máximo de registros históricos a recuperar (por defecto 5).
+    Pide al LLM una justificación por categoría en una sola llamada para todo el lote.
 
     Returns:
-        Lista de tuplas con (fecha, precio, producto_exacto).
+        Diccionario {categoria: justificación}. Siempre incluye todas las categorías:
+        las que el modelo no devuelva usan justificacion_por_defecto().
     """
-    conexion = sqlite3.connect(DB_NAME)
-    cursor = conexion.cursor()
-    cursor.execute("""
-        SELECT fecha, precio, producto_exacto FROM precios_hardware 
-        WHERE categoria_spec = ? 
-        ORDER BY fecha DESC LIMIT ?
-    """, (categoria_spec, limite))
-    datos = cursor.fetchall()
-    conexion.close()
-    return datos
+    resultado = {ev.categoria: justificacion_por_defecto(ev) for ev in evaluaciones}
+    if not evaluaciones:
+        return resultado
 
+    cliente = cliente or _crear_cliente()
+    if cliente is None:
+        print("[IA WARN] GROQ_API_KEY no configurada; se usan justificaciones sin LLM.")
+        return resultado
 
-def analizar_lote_con_ia(lista_hardware: List[Dict[str, Any]], max_reintentos: int = 3) -> Optional[Dict[str, Any]]:
-    """
-    Procesa un lote de productos enriquecidos con su historial en una sola inferencia de LLM,
-    evaluando la viabilidad financiera de compra según la variación temporal.
-
-    Args:
-        lista_hardware: Lista de diccionarios con la información actual del producto.
-        max_reintentos: Cantidad de intentos en caso de saturación o error de red en la API.
-
-    Returns:
-        Diccionario estrictamente estructurado en JSON con la decisión analítica, o None en fallo total.
-    """
-    if not lista_hardware:
-        return {"error": "No se proporcionaron productos para el analisis."}
-
-    lote_enriquecido = []
-    for item in lista_hardware:
-        categoria = item.get("categoria")
-        historial = obtener_historial(categoria)
-        lote_enriquecido.append({
-            "categoria": categoria,
-            "precio_hoy_eur": item.get("precio_hoy"),
-            "historial_reciente": historial if historial else "Muestra historica insuficiente"
-        })
-
-    prompt_sistema = """
-    Actúa EXCLUSIVAMENTE como Analista Financiero B2B de compras tecnológicas.
-    
-    REGLAS ESTRICTAS:
-    1. Tu único objetivo es comparar el precio actual con el historial reciente para detectar oportunidades de ahorro (chollos).
-    2. IGNORA la compatibilidad del hardware, no evalúes especificaciones técnicas, ventilación ni arquitecturas.
-    3. Si el historial está vacío o no hay variación, la decisión es HOLD (false) por falta de recorrido.
-    
-    Devuelve ÚNICAMENTE un objeto JSON estrictamente formateado con esta estructura:
-    {
-        "analisis_individual": [
-            {
-                "categoria": "nombre de la categoria",
-                "comprar": true o false,
-                "variacion": "porcentaje",
-                "justificacion": "razonamiento puramente financiero basado en el historial"
-            }
-        ]
-    }
-    """
-
-    prompt_usuario = f"Analiza estos datos:\n{json.dumps(lote_enriquecido, indent=2, ensure_ascii=False)}"
+    datos = [asdict(ev) for ev in evaluaciones]
+    prompt_usuario = f"Explica estas decisiones:\n{json.dumps(datos, indent=2, ensure_ascii=False)}"
 
     for intento in range(1, max_reintentos + 1):
         try:
-            print(f"[IA INFO] Solicitando inferencia JSON a Groq API (Llama-3)... (Intento {intento})")
-
-            response = client.chat.completions.create(
-                model="llama-3.3-70b-versatile",  # Modelo Open Source ultra potente
+            print(f"[IA INFO] Solicitando justificaciones a Groq (intento {intento})")
+            respuesta = cliente.chat.completions.create(
+                model=MODELO,
                 messages=[
-                    {"role": "system", "content": prompt_sistema},
-                    {"role": "user", "content": prompt_usuario}
+                    {"role": "system", "content": PROMPT_SISTEMA},
+                    {"role": "user", "content": prompt_usuario},
                 ],
-                response_format={"type": "json_object"},  # Fuerza salida JSON estricta
-                temperature=0.2
+                response_format={"type": "json_object"},
+                temperature=0.2,
             )
-
-            print("[IA EXEC] Inferencia completada exitosamente.")
-            return json.loads(response.choices[0].message.content)
+            contenido = json.loads(respuesta.choices[0].message.content)
+            for item in contenido.get("justificaciones", []):
+                categoria, texto = item.get("categoria"), item.get("texto")
+                if categoria in resultado and texto:
+                    resultado[categoria] = texto
+            return resultado
 
         except Exception as e:
-            print(f"[IA WARN] Error de red o saturación temporal: {e}")
+            print(f"[IA WARN] Error al llamar a Groq: {e}")
             if intento < max_reintentos:
-                time.sleep(5)
-            else:
-                print("[IA CRITICAL] Fallo total de conexión con la API de Groq.")
-                return None
+                time.sleep(5 * intento)
+
+    print("[IA ERROR] Groq no respondió; se usan justificaciones sin LLM.")
+    return resultado
