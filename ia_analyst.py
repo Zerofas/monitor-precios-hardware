@@ -6,6 +6,7 @@ analisis.py y solo los explica en lenguaje natural. Si la API no está
 configurada o falla, se usa un texto generado a partir de los mismos datos.
 """
 import json
+import logging
 import os
 import time
 from dataclasses import asdict
@@ -17,6 +18,8 @@ from groq import Groq
 from analisis import Evaluacion, formatear_variacion
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 MODELO = "llama-3.3-70b-versatile"
 
@@ -63,7 +66,7 @@ def redactar_justificaciones(evaluaciones: List[Evaluacion], max_reintentos: int
 
     cliente = cliente or _crear_cliente()
     if cliente is None:
-        print("[IA WARN] GROQ_API_KEY no configurada; se usan justificaciones sin LLM.")
+        logger.warning("GROQ_API_KEY no configurada; se usan justificaciones sin LLM")
         return resultado
 
     datos = [asdict(ev) for ev in evaluaciones]
@@ -71,7 +74,7 @@ def redactar_justificaciones(evaluaciones: List[Evaluacion], max_reintentos: int
 
     for intento in range(1, max_reintentos + 1):
         try:
-            print(f"[IA INFO] Solicitando justificaciones a Groq (intento {intento})")
+            logger.info("Solicitando justificaciones a Groq (intento %d)", intento)
             respuesta = cliente.chat.completions.create(
                 model=MODELO,
                 messages=[
@@ -89,9 +92,9 @@ def redactar_justificaciones(evaluaciones: List[Evaluacion], max_reintentos: int
             return resultado
 
         except Exception as e:
-            print(f"[IA WARN] Error al llamar a Groq: {e}")
+            logger.warning("Error al llamar a Groq: %s", e)
             if intento < max_reintentos:
                 time.sleep(5 * intento)
 
-    print("[IA ERROR] Groq no respondió; se usan justificaciones sin LLM.")
+    logger.error("Groq no respondió; se usan justificaciones sin LLM")
     return resultado

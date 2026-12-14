@@ -1,14 +1,18 @@
+"""Persistencia del historial de precios en SQLite."""
+import logging
 import sqlite3
 from datetime import datetime
 from typing import List, Optional, Tuple
 
 DB_NAME = "monitor_precios.db"
 
+logger = logging.getLogger(__name__)
+
 
 def inicializar_db() -> None:
     """
-    Configura el esquema relacional. Establece índices en campos de búsqueda
-    frecuente (spec técnica y fecha) para optimizar lecturas analíticas del pipeline ETL.
+    Crea la tabla si no existe y un índice sobre (categoria_spec, fecha),
+    que son los campos por los que filtran todas las consultas.
     """
     conexion = sqlite3.connect(DB_NAME)
     cursor = conexion.cursor()
@@ -23,70 +27,57 @@ def inicializar_db() -> None:
             fecha DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
-
-    # Creación de índice compuesto para optimizar agregaciones temporales
     cursor.execute("""
-        CREATE INDEX IF NOT EXISTS idx_spec_fecha 
+        CREATE INDEX IF NOT EXISTS idx_spec_fecha
         ON precios_hardware (categoria_spec, fecha DESC);
     """)
 
     conexion.commit()
     conexion.close()
-    print(f"[DB INFO] Esquema relacional e índices verificados en base de datos local: {DB_NAME}")
+    logger.debug("Base de datos lista: %s", DB_NAME)
 
 
 def insertar_precio(spec: str, producto: str, tienda: str, precio: float) -> None:
     """
-    Persiste un registro de precio aplicando consultas parametrizadas (?)
-    para mitigar vulnerabilidades de inyección SQL y mantener atomicidad.
+    Guarda un precio con una consulta parametrizada.
 
     Args:
-        spec: Categoría o especificación técnica del hardware.
+        spec: Categoría del producto.
         producto: Nombre exacto del modelo extraído.
-        tienda: Nombre del comercio o distribuidor.
-        precio: Valor numérico del precio del producto.
+        tienda: Dominio de la tienda.
+        precio: Precio en euros.
     """
     try:
         conexion = sqlite3.connect(DB_NAME)
         cursor = conexion.cursor()
-
         cursor.execute("""
             INSERT INTO precios_hardware (categoria_spec, producto_exacto, tienda, precio, fecha)
             VALUES (?, ?, ?, ?, ?)
         """, (spec, producto, tienda, float(precio), datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
-
         conexion.commit()
         conexion.close()
-        print(f"[DB EXEC] Persistencia exitosa -> [{spec}] guardado a {precio:.2f} EUR.")
-    except Exception as e:
-        print(f"[DB ERROR] Fallo de escritura transaccional en SQLite: {e}")
+        logger.info("Guardado %s a %.2f EUR", spec, precio)
+    except sqlite3.Error:
+        logger.exception("No se pudo guardar el precio de %s", spec)
 
 
 def obtener_chollo_por_categoria(spec: str, horas_ventana: int = 24) -> Optional[Tuple[str, float, str, str]]:
     """
-    Recupera el registro con el precio mínimo absoluto registrado dentro
-    de una ventana temporal móvil (por defecto 24 horas).
-
-    Args:
-        spec: Categoría o especificación técnica a consultar.
-        horas_ventana: Tiempo hacia atrás en horas para evaluar el mínimo.
+    Devuelve el registro con el precio más bajo de las últimas `horas_ventana` horas.
 
     Returns:
-        Tupla con (producto_exacto, precio, tienda, fecha) o None si no hay registros.
+        Tupla (producto_exacto, precio, tienda, fecha) o None si no hay registros.
     """
     conexion = sqlite3.connect(DB_NAME)
     cursor = conexion.cursor()
-
-    # Consulta optimizada mediante motor de base de datos usando función agregada MIN
     cursor.execute("""
-        SELECT producto_exacto, precio, tienda, fecha 
-        FROM precios_hardware 
-        WHERE categoria_spec = ? 
+        SELECT producto_exacto, precio, tienda, fecha
+        FROM precios_hardware
+        WHERE categoria_spec = ?
           AND datetime(fecha) >= datetime('now', '-' || ? || ' hours', 'localtime')
-        ORDER BY precio ASC 
+        ORDER BY precio ASC
         LIMIT 1
     """, (spec, str(horas_ventana)))
-
     resultado = cursor.fetchone()
     conexion.close()
     return resultado

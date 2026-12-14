@@ -1,15 +1,29 @@
+"""Punto de entrada: ejecuta una pasada completa del pipeline (extracción, guardado, análisis y alertas)."""
 import json
+import logging
 import os
-import time
 import random
-from typing import List, Dict, Any
-from scraper import nombre_tienda, obtener_datos_producto
-from database import inicializar_db, insertar_precio, obtener_chollo_por_categoria, obtener_precios_anteriores
+import time
+from typing import Any, Dict, List
+
 from analisis import evaluar, formatear_variacion
+from database import inicializar_db, insertar_precio, obtener_chollo_por_categoria, obtener_precios_anteriores
 from ia_analyst import redactar_justificaciones
 from notificador import enviar_alerta_discord
+from scraper import nombre_tienda, obtener_datos_producto
 
 CATALOGO_PATH = os.getenv("CATALOGO_PATH", "catalogo.json")
+
+logger = logging.getLogger(__name__)
+
+
+def configurar_logging() -> None:
+    """Configura el formato de los logs. El nivel se puede cambiar con LOG_LEVEL (por defecto INFO)."""
+    logging.basicConfig(
+        level=os.getenv("LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
 
 
 def cargar_catalogo(ruta: str = CATALOGO_PATH) -> List[Dict[str, Any]]:
@@ -25,84 +39,75 @@ def cargar_catalogo(ruta: str = CATALOGO_PATH) -> List[Dict[str, Any]]:
     return catalogo
 
 
-def ejecutar_pipeline() -> None:
-    """Orquesta el pipeline ETL: scraping de datos, persistencia SQL, inferencia por lotes con IA y alertas."""
-    print("[INFO] Iniciando ejecución del pipeline ETL de monitoreo hardware...\n")
-    catalogo = cargar_catalogo()
-
-    # 1. Inicializacion y verificacion de la capa de persistencia
-    print("[PASO 1] Verificando integridad de la base de datos...")
-    inicializar_db()
-    print("-" * 60)
-
-    # 2. Extraccion de datos (Scraping)
-    print(f"[PASO 2] Extrayendo información para {len(catalogo)} categorías de infraestructura...\n")
-
+def extraer_y_guardar(catalogo: List[Dict[str, Any]]) -> None:
+    """Fase 1: descarga el precio de cada URL del catálogo y lo guarda en la base de datos."""
     for grupo in catalogo:
         spec = grupo["categoria_spec"]
-        print(f"Procesando: {spec}")
+        logger.info("Procesando: %s", spec)
 
         for url in grupo["urls"]:
             nombre_exacto, precio = obtener_datos_producto(url)
-
-            # Persistencia en base de datos relacional
             if nombre_exacto and precio > 0:
                 insertar_precio(spec, nombre_exacto, nombre_tienda(url), precio)
             else:
-                print(f"[WARN] No se pudo extraer información válida de: {url}")
+                logger.warning("No se pudo extraer el precio de %s", url)
 
-            # Estrategia anti-bot: retardo aleatorio (jitter) para emular comportamiento de navegación humana
+            # Pausa aleatoria entre peticiones para no saturar la tienda
             time.sleep(random.uniform(3.5, 7.2))
 
-        print("-" * 60)
 
-    # 3. Cálculo de variaciones y decisión de compra
-    print("\n[PASO 3] Calculando variaciones respecto al historial...\n")
-
+def evaluar_y_notificar(catalogo: List[Dict[str, Any]]) -> None:
+    """Fase 2: compara el precio de hoy con el historial, explica la decisión y envía las alertas."""
     evaluaciones = []
-    mapa_productos = {}
+    urls = {}
 
     for grupo in catalogo:
         spec = grupo["categoria_spec"]
         mejor_opcion = obtener_chollo_por_categoria(spec)
-
         if not mejor_opcion:
-            print(f"[INFO] Sin registros en las últimas 24h para: {spec}")
+            logger.info("Sin registros en las últimas 24 h para: %s", spec)
             continue
 
-        mod_exacto, p_min, tienda, fecha = mejor_opcion
-        evaluaciones.append(evaluar(spec, p_min, obtener_precios_anteriores(spec)))
-        mapa_productos[spec] = {"modelo": mod_exacto, "url": grupo["urls"][0]}
+        modelo, precio_min, _tienda, _fecha = mejor_opcion
+        evaluaciones.append(evaluar(spec, precio_min, obtener_precios_anteriores(spec)))
+        urls[spec] = (modelo, grupo["urls"][0])
 
     if not evaluaciones:
-        print("[INFO] No hay datos suficientes para evaluar ninguna categoría.")
+        logger.info("No hay datos suficientes para evaluar ninguna categoría.")
         return
 
-    # 4. Justificaciones con el LLM y alertas
     justificaciones = redactar_justificaciones(evaluaciones)
 
-    print("\n--- DECISIONES ---")
     for ev in evaluaciones:
         variacion = formatear_variacion(ev.variacion_pct)
         justificacion = justificaciones[ev.categoria]
-        estado = "COMPRAR" if ev.comprar else "ESPERAR"
-
-        print(f"Categoría: {ev.categoria}")
-        print(f"Decisión:  {estado} (precio {ev.precio_hoy:.2f} EUR, variación {variacion})")
-        print(f"Detalle:   {justificacion}\n")
+        logger.info("%s | %s | %.2f EUR (%s) | %s", "COMPRAR" if ev.comprar else "ESPERAR",
+                    ev.categoria, ev.precio_hoy, variacion, justificacion)
 
         if ev.comprar:
+            modelo, url = urls[ev.categoria]
             enviar_alerta_discord(
                 categoria_spec=ev.categoria,
-                producto_exacto=mapa_productos[ev.categoria]["modelo"],
+                producto_exacto=modelo,
                 precio=ev.precio_hoy,
                 variacion=variacion,
                 resumen_ia=justificacion,
-                url_producto=mapa_productos[ev.categoria]["url"],
+                url_producto=url,
             )
 
-    print("\n[INFO] Ejecución del pipeline ETL finalizada con éxito.")
+
+def ejecutar_pipeline() -> None:
+    """Ejecuta una pasada completa del pipeline."""
+    catalogo = cargar_catalogo()
+    logger.info("Inicio del pipeline: %d categorías en el catálogo", len(catalogo))
+
+    inicializar_db()
+    extraer_y_guardar(catalogo)
+    evaluar_y_notificar(catalogo)
+
+    logger.info("Pipeline finalizado")
 
 
 if __name__ == "__main__":
+    configurar_logging()
     ejecutar_pipeline()
