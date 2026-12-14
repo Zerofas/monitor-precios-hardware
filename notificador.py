@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timezone
 from typing import Optional
 import requests
 from dotenv import load_dotenv
@@ -74,7 +75,7 @@ def enviar_alerta_discord(
                 "footer": {
                     "text": "B2B Hardware ETL Pipeline | Monitoreo Automatizado de Infraestructura"
                 },
-                "timestamp": requests.utils.default_headers().get('Date')
+                "timestamp": datetime.now(timezone.utc).isoformat()
             }
         ]
     }
