@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" font-family="Arial, Helvetica, sans-serif">
+<rect width="1200" height="560" fill="#f6f5f3"/>
+<text x="56" y="100" font-family="Georgia, serif" font-size="46" fill="#1f4fa3">AI-Infrastructure-Monitor</text>
+<text x="56" y="138" font-size="20" fill="#444">Pipeline ETL modular en Python para monitorizar infraestructura de IA</text>
+<rect x="838" y="104" width="306" height="34" rx="17" fill="none" stroke="#1f4fa3" stroke-width="2"/>
+<text x="991" y="127" font-size="16" font-weight="bold" fill="#1f4fa3" text-anchor="middle">Python · SQLite · LLM · Webhooks</text>
+<rect x="56" y="156" width="1088" height="3" fill="#1f4fa3"/>
+<rect x="56" y="200" width="231" height="268" rx="14" fill="#fff" stroke="#1f4fa3" stroke-width="2"/>
+<circle cx="95" cy="240" r="17" fill="#1f4fa3"/><text x="95" y="246" font-size="18" font-weight="bold" fill="#fff" text-anchor="middle">1</text>
+<text x="78" y="294" font-size="23" font-weight="bold" fill="#1f4fa3">Extracción</text>
+<text x="78" y="322" font-size="16" font-weight="bold" fill="#1d1d1d">Python · Web scraping</text>
+<text x="78" y="358" font-size="16" fill="#333">Scraping resiliente de</text>
+<text x="78" y="380" font-size="16" fill="#333">datos de hardware para</text>
+<text x="78" y="402" font-size="16" fill="#333">infraestructura de IA.</text>
+<path d="M295 334.0h32M319 326.0l10 8-10 8" fill="none" stroke="#1f4fa3" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="341" y="200" width="231" height="268" rx="14" fill="#fff" stroke="#1f4fa3" stroke-width="2"/>
+<circle cx="380" cy="240" r="17" fill="#1f4fa3"/><text x="380" y="246" font-size="18" font-weight="bold" fill="#fff" text-anchor="middle">2</text>
+<text x="363" y="294" font-size="23" font-weight="bold" fill="#1f4fa3">Persistencia</text>
+<text x="363" y="322" font-size="16" font-weight="bold" fill="#1d1d1d">SQLite</text>
+<text x="363" y="358" font-size="16" fill="#333">Modelo de datos con</text>
+<text x="363" y="380" font-size="16" fill="#333">índices compuestos</text>
+<text x="363" y="402" font-size="16" fill="#333">temporales para</text>
+<text x="363" y="424" font-size="16" fill="#333">consultas analíticas.</text>
+<path d="M580 334.0h32M604 326.0l10 8-10 8" fill="none" stroke="#1f4fa3" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="626" y="200" width="231" height="268" rx="14" fill="#fff" stroke="#1f4fa3" stroke-width="2"/>
+<circle cx="665" cy="240" r="17" fill="#1f4fa3"/><text x="665" y="246" font-size="18" font-weight="bold" fill="#fff" text-anchor="middle">3</text>
+<text x="648" y="294" font-size="23" font-weight="bold" fill="#1f4fa3">Inferencia</text>
+<text x="648" y="322" font-size="16" font-weight="bold" fill="#1d1d1d">API de Groq ·</text>
+<text x="648" y="342" font-size="16" font-weight="bold" fill="#1d1d1d">Llama 3.3 70B</text>
+<text x="648" y="378" font-size="16" fill="#333">Análisis por lotes con</text>
+<text x="648" y="400" font-size="16" fill="#333">LLM y salida en JSON</text>
+<text x="648" y="422" font-size="16" fill="#333">estricto.</text>
+<path d="M865 334.0h32M889 326.0l10 8-10 8" fill="none" stroke="#1f4fa3" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="911" y="200" width="231" height="268" rx="14" fill="#fff" stroke="#1f4fa3" stroke-width="2"/>
+<circle cx="950" cy="240" r="17" fill="#1f4fa3"/><text x="950" y="246" font-size="18" font-weight="bold" fill="#fff" text-anchor="middle">4</text>
+<text x="933" y="294" font-size="23" font-weight="bold" fill="#1f4fa3">Alertas</text>
+<text x="933" y="322" font-size="16" font-weight="bold" fill="#1d1d1d">Webhooks de Discord</text>
+<text x="933" y="358" font-size="16" fill="#333">Notificaciones en</text>
+<text x="933" y="380" font-size="16" fill="#333">tiempo real cuando el</text>
+<text x="933" y="402" font-size="16" fill="#333">análisis detecta un</text>
+<text x="933" y="424" font-size="16" fill="#333">evento relevante.</text>
+<text x="600" y="520" font-size="16" fill="#555" text-anchor="middle">Arquitectura por capas desacopladas · Oriol Alba</text>
+</svg>
