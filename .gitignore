@@ -1,12 +1,10 @@
-# Entorno virtual
 venv/
 env/
-.env
-
-# Base de datos local
-*.db
 monitor_precios.db
 
-# Python cache
+# Secretos y configuración local
+.env
+
+# Python
 __pycache__/
 *.pyc
