@@ -1,6 +1,7 @@
 import re
 import json
 from typing import Optional, Tuple, Any
+from urllib.parse import urlparse
 import cloudscraper
 from bs4 import BeautifulSoup
 
@@ -107,7 +108,13 @@ def buscar_producto_recursivo(obj: Any) -> Optional[Tuple[str, float]]:
     return None
 
 
-def obtener_datos_pccomponentes(url: str) -> Tuple[Optional[str], float]:
+def nombre_tienda(url: str) -> str:
+    """Devuelve el dominio de la tienda a partir de la URL, p. ej. "pccomponentes.com"."""
+    dominio = urlparse(url).netloc.lower()
+    return dominio.removeprefix("www.") or "desconocida"
+
+
+def obtener_datos_producto(url: str) -> Tuple[Optional[str], float]:
     """
     Ejecuta una extracción resiliente en 3 niveles de degradación:
     1. JSON-LD (Semántico Recursivo): Resistente a cambios en la UI y estructuras complejas.

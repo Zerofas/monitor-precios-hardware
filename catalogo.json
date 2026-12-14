@@ -1,0 +1,26 @@
+[
+  {
+    "categoria_spec": "GPU Workstation Nvidia PNY L4 24GB Pasiva",
+    "urls": [
+      "https://www.pccomponentes.com/tarjeta-grafica-pny-l4-24gb-gddr6-enfriamiento-pasivo-para-estaciones-de-trabajo"
+    ]
+  },
+  {
+    "categoria_spec": "Procesador AMD EPYC 8324P 32 Núcleos 2,65 GHz Base 3 GHz Turbo Hexa-channel DDR5",
+    "urls": [
+      "https://www.pccomponentes.com/procesador-amd-epyc-8324p-32-nucleos-265-ghz-base-3-ghz-turbo-hexa-channel-ddr5"
+    ]
+  },
+  {
+    "categoria_spec": "SSD Enterprise Samsung PM9D3a 3.84TB PCIe 5.0",
+    "urls": [
+      "https://www.pccomponentes.com/disco-duro-samsung-pm9d3a-3-84tb-ssd-2-5-pcie-5-0-nvme-12000mb-s-enterprise"
+    ]
+  },
+  {
+    "categoria_spec": "RAM ECC Registered Kingston 32GB DDR5 4800MHz",
+    "urls": [
+      "https://www.pccomponentes.com/memoria-ram-kingston-ktd-pe548d8-32g-32gb-1x32gb-ddr5-4800mhz-cl40-ecc-registered"
+    ]
+  }
+]
