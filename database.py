@@ -1,10 +1,11 @@
 """Persistencia del historial de precios en SQLite."""
 import logging
+import os
 import sqlite3
 from datetime import datetime
 from typing import List, Optional, Tuple
 
-DB_NAME = "monitor_precios.db"
+DB_NAME = os.getenv("DB_PATH", "monitor_precios.db")
 
 logger = logging.getLogger(__name__)
 
