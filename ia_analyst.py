@@ -82,12 +82,7 @@ def analizar_lote_con_ia(lista_hardware: List[Dict[str, Any]], max_reintentos: i
                 "variacion": "porcentaje",
                 "justificacion": "razonamiento puramente financiero basado en el historial"
             }
-        ],
-        "evaluacion_global_workstation": {
-            "compatibilidad_tecnica": "No aplica. Análisis puramente financiero.",
-            "alertas_montaje": "Ninguna. Monitoreo de precios activo.",
-            "veredicto_final": "Sistema enfocado en detección de ahorro B2B."
-        }
+        ]
     }
     """
 

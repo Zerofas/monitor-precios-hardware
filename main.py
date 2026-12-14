@@ -99,16 +99,7 @@ def ejecutar_pipeline() -> None:
         analisis_ia = analizar_lote_con_ia(lote_para_ia)
 
         if analisis_ia and isinstance(analisis_ia, dict):
-            print("\n" + "=" * 60)
-            print("EVALUACIÓN DE ARQUITECTURA GLOBAL - WORKSTATION IA")
-            print("=" * 60)
-
-            eval_global = analisis_ia.get("evaluacion_global_workstation", {})
-            print(f"Compatibilidad Técnica: {eval_global.get('compatibilidad_tecnica', 'N/D')}")
-            print(f"Alertas de Montaje:     {eval_global.get('alertas_montaje', 'Ninguna')}")
-            print(f"Veredicto Final:        {eval_global.get('veredicto_final', 'N/D')}")
-            print("=" * 60 + "\n")
-
+            print()
             print("--- ANÁLISIS FINANCIERO Y DISPARO DE ALERTAS ---")
             for item_analisis in analisis_ia.get("analisis_individual", []):
                 cat = item_analisis.get("categoria")
