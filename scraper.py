@@ -5,6 +5,47 @@ import cloudscraper
 from bs4 import BeautifulSoup
 
 
+def parsear_precio(texto: Any) -> Optional[float]:
+    """
+    Convierte un precio en texto a float, tanto en formato europeo como anglosajón.
+
+    Ejemplos: "1.234,56 €" -> 1234.56 | "1,234.56" -> 1234.56 | "899,90" -> 899.9
+    | "1234.5" -> 1234.5 | "1.234" -> 1234.0
+
+    Returns:
+        El precio como float, o None si el texto no contiene un número válido.
+    """
+    limpio = re.sub(r"[^\d,.]", "", str(texto))
+    if not limpio:
+        return None
+
+    if "," in limpio and "." in limpio:
+        # El separador que aparece último es el decimal
+        if limpio.rfind(",") > limpio.rfind("."):
+            limpio = limpio.replace(".", "").replace(",", ".")
+        else:
+            limpio = limpio.replace(",", "")
+    elif "," in limpio:
+        # Solo comas: decimal si le siguen 1-2 dígitos, si no son miles
+        enteros, _, decimales = limpio.rpartition(",")
+        if len(decimales) in (1, 2) and limpio.count(",") == 1:
+            limpio = f"{enteros}.{decimales}"
+        else:
+            limpio = limpio.replace(",", "")
+    elif limpio.count(".") > 1 or re.fullmatch(r"\d{1,3}\.\d{3}", limpio):
+        # Solo puntos: "1.234.567" o "1.234" se leen como miles
+        limpio = limpio.replace(".", "")
+
+    try:
+        return float(limpio)
+    except ValueError:
+        return None
+
+
+# Precio con miles opcionales y dos decimales: "1.234,56", "1,234.56", "899,90"
+PATRON_PRECIO = r"(\d{1,3}(?:[.,\s]\d{3})*[.,]\d{2})"
+
+
 def buscar_producto_recursivo(obj: Any) -> Optional[Tuple[str, float]]:
     """
     Motor de extracción semántica profunda: recorre cualquier estructura JSON 
@@ -115,16 +156,9 @@ def obtener_datos_pccomponentes(url: str) -> Tuple[Optional[str], float]:
                 if resultado_recursivo:
                     nombre_tmp, precio_tmp = resultado_recursivo
 
-                    # Limpieza robusta de formato numérico con Regex
-                    precio_limpio = re.sub(r'[^\d,.]', '', str(precio_tmp))
-                    if ',' in precio_limpio and '.' in precio_limpio:
-                        precio_limpio = precio_limpio.replace('.', '').replace(',', '.')
-                    elif ',' in precio_limpio:
-                        precio_limpio = precio_limpio.replace(',', '.')
-
-                    if precio_limpio:
+                    precio = parsear_precio(precio_tmp)
+                    if precio:
                         nombre = str(nombre_tmp).strip()
-                        precio = float(precio_limpio)
                         print(f"[SCRAPER INFO] Extracción exitosa (Nivel 1 - Semántico): {nombre[:40]}... -> {precio} EUR")
                         return nombre, precio
             except (json.JSONDecodeError, ValueError, TypeError, AttributeError):
@@ -137,14 +171,11 @@ def obtener_datos_pccomponentes(url: str) -> Tuple[Optional[str], float]:
         precio_meta = soup.find('meta', property='product:price:amount') or soup.find('meta', property='og:price:amount')
 
         if nombre_meta and precio_meta:
-            try:
-                nombre = nombre_meta['content']
-                precio_limpio = re.sub(r'[^\d,.]', '', str(precio_meta['content'])).replace(',', '.')
-                precio = float(precio_limpio)
+            nombre = nombre_meta.get('content', '')
+            precio = parsear_precio(precio_meta.get('content', ''))
+            if nombre and precio:
                 print(f"[SCRAPER INFO] Extracción exitosa (Nivel 2 - Meta Tags): {nombre[:40]}... -> {precio} EUR")
                 return nombre.strip(), precio
-            except (ValueError, KeyError):
-                pass
 
         # -------------------------------------------------------------------------
         # NIVEL 3: Fallback de DOM (Selectores CSS y Expresiones Regulares)
@@ -158,17 +189,15 @@ def obtener_datos_pccomponentes(url: str) -> Tuple[Optional[str], float]:
 
         if selector_precio:
             texto_precio = selector_precio.text
-            match = re.search(r'(\d+[\.,]\d{2})', texto_precio)
+            match = re.search(PATRON_PRECIO, texto_precio)
             if match:
-                precio_str = match.group(1).replace(',', '.')
-                precio = float(precio_str)
+                precio = parsear_precio(match.group(1))
                 print(f"[SCRAPER INFO] Extracción exitosa (Nivel 3 - DOM CSS): -> {precio} EUR")
                 return nombre, precio
 
-        match_global = re.search(r'(\d{1,4}[.,]\d{2})\s*(?:€|EUR|euros)', soup.text, re.IGNORECASE)
+        match_global = re.search(PATRON_PRECIO + r'\s*(?:€|EUR|euros)', soup.text, re.IGNORECASE)
         if match_global:
-            precio_str = match_global.group(1).replace(',', '.')
-            precio = float(precio_str)
+            precio = parsear_precio(match_global.group(1))
             print(f"[SCRAPER INFO] Extracción exitosa (Nivel 3 - RegEx Global): -> {precio} EUR")
             return nombre, precio
 
