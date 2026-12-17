@@ -16,6 +16,8 @@ Cada ejecución:
 
 Es un proyecto personal para practicar scraping, persistencia, integración con APIs y despliegue. En un entorno real, los precios se obtendrían de la API de un distribuidor en lugar de hacer scraping.
 
+Lo he desarrollado con asistencia de IA; el diseño, las decisiones técnicas y la revisión del código son míos.
+
 ## Decisiones de diseño
 
 **El LLM no decide, solo explica.** La variación y la decisión de compra se calculan en Python (`analisis.py`): es una operación aritmética, y así el resultado es exacto, reproducible y fácil de probar. El LLM recibe esos datos ya calculados y redacta una explicación breve. Si la API falla o no hay clave configurada, el pipeline sigue funcionando con una explicación generada a partir de los mismos datos.
