@@ -12,12 +12,19 @@ import re
 from typing import Any, Optional, Tuple
 from urllib.parse import urlparse
 
-import cloudscraper
+import requests
 from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
 SIN_RESULTADO: Tuple[Optional[str], float] = (None, 0.0)
+
+# El cliente se identifica como lo que es: no se hace pasar por un navegador
+# ni intenta saltarse las protecciones anti-bot de las tiendas.
+CABECERAS = {
+    "User-Agent": "monitor-precios-hardware/1.0 "
+                  "(proyecto educativo; +https://github.com/Zerofas/monitor-precios-hardware)"
+}
 
 
 def parsear_precio(texto: Any) -> Optional[float]:
@@ -164,17 +171,15 @@ def extraer_de_html(html: str) -> Tuple[Optional[str], float]:
 
 def obtener_datos_producto(url: str) -> Tuple[Optional[str], float]:
     """
-    Descarga la página con cloudscraper (gestiona la comprobación anti-bot de Cloudflare)
-    y extrae el nombre y el precio.
+    Descarga la página con requests y extrae el nombre y el precio.
+    Si la tienda bloquea las peticiones automatizadas, se registra el error y no se reintenta.
 
     Returns:
         (nombre, precio), o (None, 0.0) si la descarga o la extracción fallan.
     """
-    scraper = cloudscraper.create_scraper(browser={"browser": "chrome", "platform": "windows", "desktop": True})
-
     try:
-        response = scraper.get(url, timeout=15)
-    except Exception as e:
+        response = requests.get(url, headers=CABECERAS, timeout=15)
+    except requests.RequestException as e:
         logger.error("Error al descargar %s: %s", url, e)
         return SIN_RESULTADO
 
