@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" font-family="Arial, Helvetica, sans-serif">
 <rect width="1200" height="560" fill="#f6f5f3"/>
-<text x="56" y="100" font-family="Georgia, serif" font-size="46" fill="#1f4fa3">AI-Infrastructure-Monitor</text>
+<text x="56" y="100" font-family="Georgia, serif" font-size="46" fill="#1f4fa3">monitor-precios-hardware</text>
 <text x="56" y="138" font-size="20" fill="#444">Pipeline ETL en Python que vigila precios de hardware para IA y avisa de bajadas</text>
 <rect x="838" y="104" width="306" height="34" rx="17" fill="none" stroke="#1f4fa3" stroke-width="2"/>
 <text x="991" y="127" font-size="16" font-weight="bold" fill="#1f4fa3" text-anchor="middle">Python · SQLite · LLM · Webhooks</text>
