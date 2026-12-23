@@ -1,5 +1,4 @@
 beautifulsoup4==4.15.0
-cloudscraper==1.2.71
 groq==1.5.0
 python-dotenv==1.2.2
 Requests==2.34.2
