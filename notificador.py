@@ -19,7 +19,7 @@ def construir_payload(categoria_spec: str, producto_exacto: str, precio: float,
                       variacion: str, resumen_ia: str, url_producto: str) -> Dict[str, Any]:
     """Construye el mensaje con el formato de embeds de Discord."""
     return {
-        "username": "AI Infrastructure Monitor",
+        "username": "Monitor de precios de hardware",
         "embeds": [
             {
                 "title": f"Bajada de precio: {categoria_spec}",
@@ -31,7 +31,7 @@ def construir_payload(categoria_spec: str, producto_exacto: str, precio: float,
                     {"name": "Variación", "value": f"**{variacion}**", "inline": True},
                     {"name": "Explicación", "value": resumen_ia, "inline": False},
                 ],
-                "footer": {"text": "AI-Infrastructure-Monitor"},
+                "footer": {"text": "monitor-precios-hardware"},
                 "timestamp": datetime.now(timezone.utc).isoformat(),
             }
         ],
