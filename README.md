@@ -1,6 +1,6 @@
-# AI-Infrastructure-Monitor
+# Monitor de precios de hardware
 
-[![CI](https://github.com/Zerofas/AI-Infrastructure-Monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/Zerofas/AI-Infrastructure-Monitor/actions/workflows/ci.yml)
+[![CI](https://github.com/Zerofas/monitor-precios-hardware/actions/workflows/ci.yml/badge.svg)](https://github.com/Zerofas/monitor-precios-hardware/actions/workflows/ci.yml)
 
 ![Arquitectura del pipeline](docs/arquitectura.svg)
 
@@ -14,7 +14,10 @@ Cada ejecución:
 4. **Explica** cada decisión con un LLM (Llama 3.3 70B a través de Groq).
 5. **Avisa** por Discord de las bajadas.
 
-Es un proyecto personal para practicar scraping, persistencia, integración con APIs y despliegue. En un entorno real, los precios se obtendrían de la API de un distribuidor en lugar de hacer scraping.
+Es un proyecto personal para practicar scraping, persistencia, integración con APIs, tests y despliegue, no una herramienta pensada para un uso real. Por eso algunas partes priorizan el aprendizaje sobre la eficiencia:
+
+- **El LLM no es necesario.** Solo redacta una explicación que el texto de respaldo ya da. Está para practicar la integración con una API de IA.
+- **El scraping es deliberadamente simple.** Usa `requests`, se identifica en el User-Agent y no intenta saltarse las protecciones anti-bot, así que algunas tiendas pueden bloquearlo. En un entorno real, los precios se obtendrían de la API de un distribuidor.
 
 Lo he desarrollado con asistencia de IA; el diseño, las decisiones técnicas y la revisión del código son míos.
 
@@ -35,7 +38,7 @@ Lo he desarrollado con asistencia de IA; el diseño, las decisiones técnicas y 
 | Archivo | Responsabilidad |
 | --- | --- |
 | `main.py` | Orquesta las fases y configura el logging. |
-| `scraper.py` | Descarga la página (con `cloudscraper`) y extrae nombre y precio. |
+| `scraper.py` | Descarga la página con `requests` y extrae nombre y precio. |
 | `database.py` | Esquema SQLite, inserción con consultas parametrizadas y consultas del historial. |
 | `analisis.py` | Variación respecto a la mediana y decisión de compra. |
 | `ia_analyst.py` | Explicaciones con Groq y texto de respaldo. |
@@ -48,8 +51,8 @@ Lo he desarrollado con asistencia de IA; el diseño, las decisiones técnicas y 
 Requiere Python 3.10 o superior.
 
 ```bash
-git clone https://github.com/Zerofas/AI-Infrastructure-Monitor.git
-cd AI-Infrastructure-Monitor
+git clone https://github.com/Zerofas/monitor-precios-hardware.git
+cd monitor-precios-hardware
 
 python3 -m venv venv
 source venv/bin/activate        # En Windows: venv\Scripts\activate
@@ -100,16 +103,16 @@ Los tests se ejecutan en GitHub Actions en cada push, junto con la construcción
 ### Docker
 
 ```bash
-docker build -t ai-infrastructure-monitor .
-docker run --rm --env-file .env -v aim-data:/app/data ai-infrastructure-monitor
+docker build -t monitor-precios-hardware .
+docker run --rm --env-file .env -v precios-data:/app/data monitor-precios-hardware
 ```
 
-La base de datos se guarda en el volumen `aim-data`, de modo que el historial se conserva entre ejecuciones.
+La base de datos se guarda en el volumen `precios-data`, de modo que el historial se conserva entre ejecuciones.
 
 ### Ejecución periódica con cron
 
 En un servidor Linux, para ejecutarlo cada 6 horas y guardar el log:
 
 ```cron
-0 */6 * * * docker run --rm --env-file /ruta/al/.env -v aim-data:/app/data ai-infrastructure-monitor >> $HOME/aim.log 2>&1
+0 */6 * * * docker run --rm --env-file /ruta/al/.env -v precios-data:/app/data monitor-precios-hardware >> $HOME/precios.log 2>&1
 ```
